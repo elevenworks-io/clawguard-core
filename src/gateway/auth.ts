@@ -1,4 +1,6 @@
 import type { IncomingMessage } from "node:http";
+// CLAWGUARD: import hardened auth assertion
+import { assertClawGuardAuth } from "../clawguard/security/auth-hardening.js";
 import type {
   GatewayAuthConfig,
   GatewayTailscaleMode,
@@ -312,6 +314,13 @@ export function assertGatewayAuthConfigured(auth: ResolvedGatewayAuth): void {
       );
     }
   }
+
+  // CLAWGUARD: enforce stricter auth requirements (no mode=none, min token length)
+  assertClawGuardAuth({
+    mode: auth.mode,
+    token: auth.token,
+    password: auth.password,
+  });
 }
 
 /**
