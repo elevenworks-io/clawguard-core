@@ -117,4 +117,49 @@ describe("ClawGuard Audit Logger", () => {
     const entry = JSON.parse(fs.readFileSync(logPath, "utf-8").trim()) as AuditLogEntry;
     expect(entry.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
+
+  it("logs taint_propagation events", () => {
+    const logger = createAuditLogger(logPath);
+    logger.log({
+      actionType: "taint_propagation",
+      riskLevel: "LOW",
+      trustContext: "SEMI_TRUSTED",
+      detail: "tool output inherited SEMI_TRUSTED from web_fetch input",
+    });
+    logger.close();
+
+    const entry = JSON.parse(fs.readFileSync(logPath, "utf-8").trim()) as AuditLogEntry;
+    expect(entry.actionType).toBe("taint_propagation");
+    expect(entry.trustContext).toBe("SEMI_TRUSTED");
+  });
+
+  it("logs pii_detection events", () => {
+    const logger = createAuditLogger(logPath);
+    logger.log({
+      actionType: "pii_detection",
+      riskLevel: "HIGH",
+      trustContext: "UNTRUSTED",
+      detail: "IBAN detected and redacted",
+    });
+    logger.close();
+
+    const entry = JSON.parse(fs.readFileSync(logPath, "utf-8").trim()) as AuditLogEntry;
+    expect(entry.actionType).toBe("pii_detection");
+  });
+
+  it("logs approval_request events", () => {
+    const logger = createAuditLogger(logPath);
+    logger.log({
+      actionType: "approval_request",
+      riskLevel: "CRITICAL",
+      toolName: "exec",
+      trustContext: "TRUSTED",
+      detail: "awaiting user approval for exec tool",
+    });
+    logger.close();
+
+    const entry = JSON.parse(fs.readFileSync(logPath, "utf-8").trim()) as AuditLogEntry;
+    expect(entry.actionType).toBe("approval_request");
+    expect(entry.toolName).toBe("exec");
+  });
 });

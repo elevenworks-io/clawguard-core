@@ -11,7 +11,11 @@ export type ActionType =
   | "plugin_load"
   | "session_start"
   | "session_end"
-  | "config_change";
+  | "config_change"
+  | "taint_propagation"
+  | "pii_detection"
+  | "approval_request"
+  | "approval_result";
 
 export type AuditLogInput = {
   actionType: ActionType;
