@@ -1,3 +1,5 @@
+// CLAWGUARD: import exec command blocklist guard
+import { checkExecCommand } from "../clawguard/security/exec-guard.js";
 import type { ToolLoopDetectionConfig } from "../config/types.tools.js";
 import type { SessionState } from "../logging/diagnostic-session-state.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
@@ -130,6 +132,18 @@ export async function runBeforeToolCallHook(args: {
     }
 
     recordToolCall(sessionState, toolName, params, args.toolCallId, args.ctx.loopDetection);
+  }
+
+  // CLAWGUARD: static blocklist check for exec/bash tool calls
+  if (toolName === "exec" || toolName === "bash" || toolName === "process") {
+    const cmdParam = isPlainObject(params) ? params : {};
+    const command = typeof cmdParam.command === "string" ? cmdParam.command : "";
+    if (command) {
+      const check = checkExecCommand(command);
+      if (check.blocked) {
+        return { blocked: true, reason: check.reason ?? "Blocked by ClawGuard" };
+      }
+    }
   }
 
   const hookRunner = getGlobalHookRunner();
