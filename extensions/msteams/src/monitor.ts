@@ -274,7 +274,8 @@ export async function monitorMSTeamsProvider(
   });
 
   // Start listening and capture the HTTP server handle
-  const httpServer = expressApp.listen(port, () => {
+  // CLAWGUARD: enforce loopback default for network safety
+  const httpServer = expressApp.listen(port, "127.0.0.1", () => {
     log.info(`msteams provider started on port ${port}`);
   });
 
