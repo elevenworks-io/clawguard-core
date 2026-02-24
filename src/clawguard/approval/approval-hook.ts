@@ -73,7 +73,14 @@ export function createApprovalHook(opts: ApprovalHookOpts) {
         ttlSeconds,
       });
 
-      await opts.sendChallenge(challenge);
+      try {
+        await opts.sendChallenge(challenge);
+      } catch (err) {
+        // If delivery fails, auto-reject so the tool call doesn't hang forever
+        gate.submitToken("__force_cleanup__");
+        const reason = err instanceof Error ? err.message : "Challenge delivery failed";
+        return { blocked: true, reason: `sendChallenge failed: ${reason}` };
+      }
 
       const result = await gate.waitForApproval(req.id, args.ttlMs ?? ttlSeconds * 1000);
 

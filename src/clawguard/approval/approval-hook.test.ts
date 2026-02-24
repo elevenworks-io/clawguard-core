@@ -103,6 +103,28 @@ describe("Approval Hook", () => {
     vi.useRealTimers();
   });
 
+  it("blocks when sendChallenge throws", async () => {
+    const hook = createApprovalHook({
+      sendChallenge: async () => {
+        throw new Error("channel offline");
+      },
+      ttlSeconds: 30,
+    });
+
+    const result = await hook.checkApproval({
+      toolName: "exec",
+      toolCallId: "tc-1",
+      params: {},
+    });
+
+    expect(result.blocked).toBe(true);
+    if (result.blocked) {
+      expect(result.reason).toContain("sendChallenge failed");
+      expect(result.reason).toContain("channel offline");
+    }
+    hook.shutdown();
+  });
+
   it("does nothing when disabled", async () => {
     const sent: string[] = [];
     const hook = createApprovalHook({
