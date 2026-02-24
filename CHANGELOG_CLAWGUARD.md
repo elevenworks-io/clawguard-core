@@ -117,3 +117,110 @@ Checks `exec`, `bash`, and `process` tool calls against the static blocklist bef
 | `audit-logger.test.ts`    | 5      |
 | `tool-audit-hook.test.ts` | 3      |
 | **Total**                 | **64** |
+
+---
+
+## v0.2 — Phase 2: Security Depth + DSGVO (2026-02-24)
+
+### New Module: HITL Approval (`src/clawguard/approval/`)
+
+Cryptographic tool approval via HMAC-SHA256 tokens delivered through the messaging channel.
+
+#### `src/clawguard/approval/token-generator.ts`
+
+- HMAC-SHA256 token generation with server secret (agent never sees secret)
+- 6-char alphanumeric display tokens (charset without 0/O/1/I ambiguity)
+- Timing-safe validation via `crypto.timingSafeEqual`
+
+#### `src/clawguard/approval/approval-gate.ts`
+
+- In-memory pending approval store with TTL expiry
+- Single-use token enforcement (replay protection)
+- Configurable max pending approvals
+- Async `waitForApproval()` with timeout
+
+#### `src/clawguard/approval/challenge-formatter.ts`
+
+- Markdown challenge messages with tool info, token, and TTL
+- Token extraction from user replies (case-insensitive `CG-XXXXXX` pattern)
+- Parameter truncation for long commands
+
+#### `src/clawguard/approval/approval-hook.ts`
+
+- Integration layer combining gate, formatter, and risk classification
+- LOW/MEDIUM tools pass through; HIGH/CRITICAL require approval
+- `sendChallenge` callback abstraction for channel-agnostic delivery
+- Feature flag via `approval.enabled` config
+
+### New Module: Context Taint Tracker (`src/clawguard/taint/`)
+
+Trust propagation through the agent pipeline using min-trust rules.
+
+#### `src/clawguard/taint/taint-registry.ts`
+
+- Central registry tracking trust levels per content chunk
+- LRU eviction at configurable max entries (default 10,000)
+- Safe default: unknown content = UNTRUSTED
+
+#### `src/clawguard/taint/propagation.ts`
+
+- Min-trust computation: output inherits lowest trust of inputs
+- Rank system: TRUSTED=2, SEMI_TRUSTED=1, UNTRUSTED=0
+
+#### `src/clawguard/taint/taint-middleware.ts`
+
+- Source-to-trust mapping: `user_chat->TRUSTED`, `email/webhook->UNTRUSTED`, `web_fetch/api->SEMI_TRUSTED`
+- Chained tool output trust propagation
+- `tagInput`, `getInputTrust`, `computeToolOutputTrust`, `registerToolOutput`
+
+### New Module: PII-Detektor / DSGVO-Middleware (`src/clawguard/privacy/`)
+
+Dual-layer PII scanning with configurable per-category actions.
+
+#### `src/clawguard/privacy/pii-detector.ts`
+
+- Regex + post-validation detection for 6 PII categories
+- German-focused: IBAN (DE prefix), phone (+49/0049), Tax ID (Steuer-ID)
+- Luhn validation for credit cards
+- Overlapping match deduplication
+
+#### `src/clawguard/privacy/pii-redactor.ts`
+
+- Typed, numbered placeholders: `[EMAIL-1]`, `[IBAN-2]`
+- Three actions per category: `redact` (replace), `warn` (log only), `allow` (ignore)
+- Position-preserving replacement (end-to-start)
+
+#### `src/clawguard/privacy/pii-middleware.ts`
+
+- Dual-layer: message scanning + tool parameter scanning
+- Recursive nested object scanning with dotted field paths
+- Configurable via `privacy.categories` in ClawGuard config
+
+### Config Extensions
+
+- `approval` section: `enabled`, `ttlSeconds`, `tokenLength`, `onTimeout`, `maxPending`
+- `privacy` section: `enabled`, `categories` (per-PII-type action), `logDetections`, `redactInLogs`
+- Nested merge for partial category overrides
+
+### Audit Logger Extensions
+
+- New action types: `taint_propagation`, `pii_detection`, `approval_request`, `approval_result`
+
+### Test Coverage
+
+| Module                            | Tests   |
+| --------------------------------- | ------- |
+| Phase 1 (unchanged)               | 64      |
+| `config.test.ts` (extended)       | 8 (+4)  |
+| `token-generator.test.ts`         | 7       |
+| `approval-gate.test.ts`           | 8       |
+| `challenge-formatter.test.ts`     | 7       |
+| `approval-hook.test.ts`           | 5       |
+| `taint-registry.test.ts`          | 7       |
+| `propagation.test.ts`             | 8       |
+| `taint-middleware.test.ts`        | 6       |
+| `pii-detector.test.ts`            | 11      |
+| `pii-redactor.test.ts`            | 7       |
+| `pii-middleware.test.ts`          | 6       |
+| `audit-logger.test.ts` (extended) | 8 (+3)  |
+| **Total**                         | **143** |

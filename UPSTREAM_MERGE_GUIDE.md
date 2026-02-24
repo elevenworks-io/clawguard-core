@@ -31,10 +31,17 @@ These files are entirely owned by ClawGuard. Upstream will never create files in
 
 ```
 src/clawguard/**
+  src/clawguard/config.ts              # Central config
+  src/clawguard/security/**            # Auth, blocklist, tool-risk, exec-guard, skill-policy
+  src/clawguard/logging/**             # Audit logger, tool-audit-hook
+  src/clawguard/approval/**            # HITL token generator, gate, formatter, hook (Phase 2)
+  src/clawguard/taint/**               # Taint registry, propagation, middleware (Phase 2)
+  src/clawguard/privacy/**             # PII detector, redactor, middleware (Phase 2)
 CHANGELOG_CLAWGUARD.md
 UPSTREAM_MERGE_GUIDE.md
 SECURITY_AUDIT.md
 elevenworks/**
+docs/plans/2026-02-24-clawguard-*     # Design + implementation plans
 ```
 
 ### SAFE — Auto-Merge (No ClawGuard Changes)
