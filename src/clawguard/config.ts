@@ -1,3 +1,33 @@
+export type PiiAction = "redact" | "warn" | "allow";
+
+export type ClawGuardApprovalConfig = {
+  enabled: boolean;
+  ttlSeconds: number;
+  tokenLength: number;
+  onTimeout: "reject" | "queue" | "notify";
+  maxPending: number;
+};
+
+export type PiiCategoryActions = {
+  EMAIL: PiiAction;
+  PHONE: PiiAction;
+  IBAN: PiiAction;
+  CREDIT_CARD: PiiAction;
+  GERMAN_ID: PiiAction;
+  TAX_ID: PiiAction;
+  SSN: PiiAction;
+  IP_ADDRESS: PiiAction;
+  NAME: PiiAction;
+  ADDRESS: PiiAction;
+};
+
+export type ClawGuardPrivacyConfig = {
+  enabled: boolean;
+  categories: PiiCategoryActions;
+  logDetections: boolean;
+  redactInLogs: boolean;
+};
+
 export type ClawGuardSecurityConfig = {
   bindAddress: string;
   authRequired: boolean;
@@ -27,6 +57,8 @@ export type ClawGuardConfig = {
   security: ClawGuardSecurityConfig;
   compliance: ClawGuardComplianceConfig;
   logging: ClawGuardLoggingConfig;
+  approval: ClawGuardApprovalConfig;
+  privacy: ClawGuardPrivacyConfig;
 };
 
 export const DEFAULT_CLAWGUARD_CONFIG: ClawGuardConfig = {
@@ -52,6 +84,30 @@ export const DEFAULT_CLAWGUARD_CONFIG: ClawGuardConfig = {
     logTokenCount: true,
     logTrustContext: true,
   },
+  approval: {
+    enabled: true,
+    ttlSeconds: 300,
+    tokenLength: 6,
+    onTimeout: "reject",
+    maxPending: 10,
+  },
+  privacy: {
+    enabled: true,
+    categories: {
+      EMAIL: "warn",
+      PHONE: "warn",
+      IBAN: "redact",
+      CREDIT_CARD: "redact",
+      GERMAN_ID: "redact",
+      TAX_ID: "redact",
+      SSN: "redact",
+      IP_ADDRESS: "allow",
+      NAME: "allow",
+      ADDRESS: "warn",
+    },
+    logDetections: true,
+    redactInLogs: true,
+  },
 };
 
 export function loadClawGuardConfig(
@@ -59,6 +115,10 @@ export function loadClawGuardConfig(
     security: Partial<ClawGuardSecurityConfig>;
     compliance: Partial<ClawGuardComplianceConfig>;
     logging: Partial<ClawGuardLoggingConfig>;
+    approval: Partial<ClawGuardApprovalConfig>;
+    privacy: Partial<
+      Omit<ClawGuardPrivacyConfig, "categories"> & { categories: Partial<PiiCategoryActions> }
+    >;
   }>,
 ): ClawGuardConfig {
   return {
@@ -68,5 +128,14 @@ export function loadClawGuardConfig(
       ...overrides?.compliance,
     },
     logging: { ...DEFAULT_CLAWGUARD_CONFIG.logging, ...overrides?.logging },
+    approval: { ...DEFAULT_CLAWGUARD_CONFIG.approval, ...overrides?.approval },
+    privacy: {
+      ...DEFAULT_CLAWGUARD_CONFIG.privacy,
+      ...overrides?.privacy,
+      categories: {
+        ...DEFAULT_CLAWGUARD_CONFIG.privacy.categories,
+        ...overrides?.privacy?.categories,
+      },
+    },
   };
 }

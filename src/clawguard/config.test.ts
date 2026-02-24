@@ -37,4 +37,40 @@ describe("ClawGuard Config", () => {
     expect(cfg.security.minTokenLength).toBe(64);
     expect(cfg.security.authRequired).toBe(true);
   });
+
+  it("returns defaults for approval config", () => {
+    const cfg = loadClawGuardConfig();
+    expect(cfg.approval.enabled).toBe(true);
+    expect(cfg.approval.ttlSeconds).toBe(300);
+    expect(cfg.approval.tokenLength).toBe(6);
+    expect(cfg.approval.onTimeout).toBe("reject");
+    expect(cfg.approval.maxPending).toBe(10);
+  });
+
+  it("returns defaults for privacy config", () => {
+    const cfg = loadClawGuardConfig();
+    expect(cfg.privacy.enabled).toBe(true);
+    expect(cfg.privacy.logDetections).toBe(true);
+    expect(cfg.privacy.redactInLogs).toBe(true);
+    expect(cfg.privacy.categories.IBAN).toBe("redact");
+    expect(cfg.privacy.categories.EMAIL).toBe("warn");
+    expect(cfg.privacy.categories.NAME).toBe("allow");
+  });
+
+  it("merges partial approval overrides", () => {
+    const cfg = loadClawGuardConfig({
+      approval: { ttlSeconds: 600 },
+    });
+    expect(cfg.approval.ttlSeconds).toBe(600);
+    expect(cfg.approval.enabled).toBe(true);
+  });
+
+  it("merges partial privacy category overrides", () => {
+    const cfg = loadClawGuardConfig({
+      privacy: { categories: { EMAIL: "redact" } },
+    });
+    expect(cfg.privacy.categories.EMAIL).toBe("redact");
+    expect(cfg.privacy.categories.IBAN).toBe("redact");
+    expect(cfg.privacy.categories.NAME).toBe("allow");
+  });
 });
