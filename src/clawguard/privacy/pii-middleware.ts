@@ -21,14 +21,17 @@ type PrivacyOverrides = {
 function getCategoryActions(overrides?: PrivacyOverrides): Partial<Record<PiiCategory, PiiAction>> {
   const cfg = loadClawGuardConfig();
   const base = cfg.privacy.categories;
-  // Only pass the subset of categories that the PII detector actually supports
   const actions: Partial<Record<PiiCategory, PiiAction>> = {
     EMAIL: base.EMAIL,
     PHONE: base.PHONE,
     IBAN: base.IBAN,
     CREDIT_CARD: base.CREDIT_CARD,
+    GERMAN_ID: base.GERMAN_ID,
     TAX_ID: base.TAX_ID,
+    SSN: base.SSN,
     IP_ADDRESS: base.IP_ADDRESS,
+    NAME: base.NAME,
+    ADDRESS: base.ADDRESS,
   };
   if (overrides?.categories) {
     Object.assign(actions, overrides.categories);
@@ -56,7 +59,29 @@ export function createPiiMiddleware(overrides?: PrivacyOverrides) {
         for (const d of result.detections) {
           allDetections.push({ ...d, field: key });
         }
-      } else if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      } else if (Array.isArray(value)) {
+        // Scan each element in arrays
+        const redactedArr: unknown[] = [];
+        for (let i = 0; i < value.length; i++) {
+          const item = value[i];
+          if (typeof item === "string") {
+            const result = redactPii(item, actions);
+            redactedArr.push(result.redacted);
+            for (const d of result.detections) {
+              allDetections.push({ ...d, field: `${key}[${i}]` });
+            }
+          } else if (typeof item === "object" && item !== null) {
+            const nested = scanToolInputInner(item as Record<string, unknown>);
+            redactedArr.push(nested.redactedParams);
+            for (const d of nested.detections) {
+              allDetections.push({ ...d, field: `${key}[${i}].${d.field}` });
+            }
+          } else {
+            redactedArr.push(item);
+          }
+        }
+        redactedParams[key] = redactedArr;
+      } else if (typeof value === "object" && value !== null) {
         // Recursively scan nested objects
         const nested = scanToolInputInner(value as Record<string, unknown>);
         redactedParams[key] = nested.redactedParams;

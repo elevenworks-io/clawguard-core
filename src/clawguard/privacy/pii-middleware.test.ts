@@ -37,6 +37,18 @@ describe("PII Middleware", () => {
     expect(result.detections).toHaveLength(0);
   });
 
+  it("scans string values in arrays", () => {
+    const mw = createPiiMiddleware({ categories: { EMAIL: "redact" } });
+    const result = mw.scanToolInput({
+      files: ["readme.txt", "user@example.com", "data.csv"],
+    });
+    const arr = result.redactedParams.files as string[];
+    expect(arr[0]).toBe("readme.txt");
+    expect(arr[1]).toContain("[EMAIL-1]");
+    expect(arr[2]).toBe("data.csv");
+    expect(result.detections[0].field).toBe("files[1]");
+  });
+
   it("scans all string values in nested tool params", () => {
     const mw = createPiiMiddleware({ categories: { EMAIL: "redact" } });
     const result = mw.scanToolInput({

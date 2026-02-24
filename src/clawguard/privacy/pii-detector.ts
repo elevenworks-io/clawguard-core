@@ -1,4 +1,14 @@
-export type PiiCategory = "EMAIL" | "PHONE" | "IBAN" | "CREDIT_CARD" | "TAX_ID" | "IP_ADDRESS";
+export type PiiCategory =
+  | "EMAIL"
+  | "PHONE"
+  | "IBAN"
+  | "CREDIT_CARD"
+  | "GERMAN_ID"
+  | "TAX_ID"
+  | "SSN"
+  | "IP_ADDRESS"
+  | "NAME"
+  | "ADDRESS";
 
 export type PiiMatch = {
   category: PiiCategory;
@@ -60,6 +70,43 @@ const PATTERNS: PatternDef[] = [
   {
     category: "IP_ADDRESS",
     regex: /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g,
+  },
+
+  // German Personalausweis-Nr: 1 letter + 8 alphanumeric (e.g. T220001293 or L01X00T47)
+  {
+    category: "GERMAN_ID",
+    regex: /\b[A-Z][A-Z0-9]{9}\b/g,
+    // Must contain at least one digit to reduce false positives on normal words
+    postValidate: (m) => /\d/.test(m),
+  },
+
+  // US Social Security Number: XXX-XX-XXXX
+  {
+    category: "SSN",
+    regex: /\b\d{3}-\d{2}-\d{4}\b/g,
+    // SSN area number cannot be 000, 666, or 900-999
+    postValidate: (m) => {
+      const area = Number.parseInt(m.slice(0, 3), 10);
+      return area !== 0 && area !== 666 && area < 900;
+    },
+  },
+
+  // German names: "Herr/Frau Nachname" or "Vorname Nachname" after salutation keywords
+  {
+    category: "NAME",
+    regex:
+      /(?:(?:Herr|Frau|Hr\.|Fr\.|Sehr geehrte[r]?)\s+)([A-ZÄÖÜ][a-zäöüß]+(?:\s+[A-ZÄÖÜ][a-zäöüß]+){0,2})/g,
+  },
+
+  // German addresses: Street + housenumber, PLZ + Stadt
+  {
+    category: "ADDRESS",
+    regex:
+      /\b[A-ZÄÖÜ][a-zäöüß]+\s?(?:straße|str\.|gasse|weg|allee|platz|ring|damm|ufer)\s+\d{1,4}[a-z]?\b/gi,
+  },
+  {
+    category: "ADDRESS",
+    regex: /\b\d{5}\s+[A-ZÄÖÜ][a-zäöüß]+(?:\s+[a-zäöüß]+)?\b/g,
   },
 ];
 
