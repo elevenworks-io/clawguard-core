@@ -19,7 +19,7 @@ export const BLOCKED_PATTERNS: BlockedPattern[] = [
     category: "destructive",
   },
   {
-    pattern: /\bdd\s+.*if=\/dev\/(zero|random|urandom)/i,
+    pattern: /\bdd\s+[^|]{0,200}if=\/dev\/(zero|random|urandom)/i,
     reason: "Destructive disk write with dd",
     category: "destructive",
   },
@@ -31,7 +31,7 @@ export const BLOCKED_PATTERNS: BlockedPattern[] = [
 
   // Curl/wget pipe to shell
   {
-    pattern: /\b(curl|wget)\b.*\|\s*(bash|sh|zsh|ksh|dash|csh)\b/i,
+    pattern: /\b(curl|wget)\b[^|]{0,500}\|\s*(bash|sh|zsh|ksh|dash|csh)\b/i,
     reason: "Remote script execution via pipe to shell",
     category: "exfiltration",
   },
@@ -70,7 +70,7 @@ export const BLOCKED_PATTERNS: BlockedPattern[] = [
     category: "reverse_shell",
   },
   {
-    pattern: /\bpython[23]?\s+-c\s+['"].*(?:socket|subprocess)/i,
+    pattern: /\bpython[23]?\s+-c\s+['"][^'"]{0,500}(?:socket|subprocess)/i,
     reason: "Python reverse shell",
     category: "reverse_shell",
   },
@@ -87,19 +87,19 @@ export const BLOCKED_PATTERNS: BlockedPattern[] = [
     category: "firewall",
   },
   {
-    pattern: /\biptables\s+.*-D\b/i,
+    pattern: /\biptables\s+[^|]{0,200}-D\b/i,
     reason: "Firewall delete rule",
     category: "firewall",
   },
 
   // Base64 obfuscation piped to execution
   {
-    pattern: /\bbase64\b.*\|\s*(bash|sh|eval)\b/i,
+    pattern: /\bbase64\b[^|]{0,200}\|\s*(bash|sh|eval)\b/i,
     reason: "Base64-encoded payload execution",
     category: "obfuscation",
   },
   {
-    pattern: /\beval\b.*\$\(.*base64/i,
+    pattern: /\beval\b[^)]{0,200}\$\([^)]{0,200}base64/i,
     reason: "Eval with base64 decode",
     category: "obfuscation",
   },
