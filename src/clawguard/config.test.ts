@@ -73,4 +73,54 @@ describe("ClawGuard Config", () => {
     expect(cfg.privacy.categories.IBAN).toBe("redact");
     expect(cfg.privacy.categories.NAME).toBe("allow");
   });
+
+  it("returns defaults for egress config", () => {
+    const cfg = loadClawGuardConfig();
+    expect(cfg.egress.enabled).toBe(true);
+    expect(cfg.egress.defaultPolicy).toBe("deny");
+    expect(cfg.egress.activeCategories).toEqual(["llm_providers"]);
+    expect(cfg.egress.customDomains).toEqual([]);
+    expect(cfg.egress.logRequests).toBe(true);
+    expect(cfg.egress.logBlockedOnly).toBe(false);
+  });
+
+  it("returns defaults for anomaly config", () => {
+    const cfg = loadClawGuardConfig();
+    expect(cfg.anomaly.enabled).toBe(true);
+    expect(cfg.anomaly.rules.rapid_critical_tools.enabled).toBe(true);
+    expect(cfg.anomaly.rules.rapid_critical_tools.threshold).toBe(3);
+    expect(cfg.anomaly.rules.rapid_critical_tools.windowSeconds).toBe(300);
+    expect(cfg.anomaly.rules.rapid_critical_tools.reaction).toBe("lockdown");
+    expect(cfg.anomaly.rules.exec_burst.reaction).toBe("throttle");
+    expect(cfg.anomaly.rules.fetch_exec_fetch.reaction).toBe("lockdown");
+    expect(cfg.anomaly.profiling.enabled).toBe(true);
+    expect(cfg.anomaly.profiling.windowSize).toBe(100);
+    expect(cfg.anomaly.profiling.deviationThreshold).toBe(2.0);
+    expect(cfg.anomaly.reactions.notifyAdmin).toBe(true);
+    expect(cfg.anomaly.reactions.throttleCooldownSeconds).toBe(300);
+    expect(cfg.anomaly.reactions.lockdownTimeoutSeconds).toBe(1800);
+    expect(cfg.anomaly.reactions.lockdownAllowHitlUnlock).toBe(true);
+  });
+
+  it("merges partial egress overrides", () => {
+    const cfg = loadClawGuardConfig({
+      egress: { activeCategories: ["llm_providers", "search_engines"] },
+    });
+    expect(cfg.egress.activeCategories).toEqual(["llm_providers", "search_engines"]);
+    expect(cfg.egress.enabled).toBe(true);
+    expect(cfg.egress.defaultPolicy).toBe("deny");
+  });
+
+  it("merges partial anomaly rule overrides", () => {
+    const cfg = loadClawGuardConfig({
+      anomaly: {
+        rules: {
+          exec_burst: { threshold: 20 },
+        },
+      },
+    });
+    expect(cfg.anomaly.rules.exec_burst.threshold).toBe(20);
+    expect(cfg.anomaly.rules.exec_burst.reaction).toBe("throttle");
+    expect(cfg.anomaly.rules.rapid_critical_tools.threshold).toBe(3);
+  });
 });
