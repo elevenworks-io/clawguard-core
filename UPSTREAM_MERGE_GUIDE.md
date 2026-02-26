@@ -22,6 +22,7 @@ These files contain `// CLAWGUARD:` modifications. Always resolve conflicts manu
 | ------------------------------------------ | ------------------------------------------------------------- |
 | `src/gateway/auth.ts`                      | Auth hardening hook at end of `assertGatewayAuthConfigured()` |
 | `src/agents/pi-tools.before-tool-call.ts`  | Blocklist check in `runBeforeToolCallHook()`                  |
+| `src/infra/net/fetch-guard.ts`             | Egress guard hook in `fetchWithSsrFGuard()`                   |
 | `extensions/msteams/src/monitor.ts`        | Loopback bind `"127.0.0.1"` in `listen()`                     |
 | `extensions/nextcloud-talk/src/monitor.ts` | `DEFAULT_WEBHOOK_HOST = "127.0.0.1"`                          |
 
@@ -37,6 +38,8 @@ src/clawguard/**
   src/clawguard/approval/**            # HITL token generator, gate, formatter, hook (Phase 2)
   src/clawguard/taint/**               # Taint registry, propagation, middleware (Phase 2)
   src/clawguard/privacy/**             # PII detector, redactor, middleware (Phase 2)
+  src/clawguard/egress/**              # Egress filtering, categories, guard, logger (Phase 3)
+  src/clawguard/anomaly/**             # Anomaly rules, engine, profile, restrictor, monitor (Phase 3)
 CHANGELOG_CLAWGUARD.md
 UPSTREAM_MERGE_GUIDE.md
 SECURITY_AUDIT.md
@@ -54,7 +57,7 @@ All other files can be auto-merged from upstream. This includes:
 - `src/agents/**` (except the two files listed above)
 - `src/gateway/**` (except `auth.ts`)
 - `src/security/**`
-- `src/infra/**`
+- `src/infra/**` (except `net/fetch-guard.ts` which has CLAWGUARD egress hook)
 - `extensions/**` (except `msteams` and `nextcloud-talk` monitors)
 - `docs/**`
 - `scripts/**`
@@ -123,6 +126,7 @@ When reviewing upstream diffs, pay special attention to:
 | New tools added to `createOpenClawCodingTools` | Need risk classification in `tool-risk.ts` |
 | Changes to `assertGatewayAuthConfigured`       | Our hook at the end may need repositioning |
 | Changes to `runBeforeToolCallHook`             | Our blocklist check may need repositioning |
+| Changes to `fetchWithSsrFGuard`                | Our egress hook may need repositioning     |
 | New auth modes added                           | Review if they need ClawGuard policy       |
 | Changes to `GatewayBindMode`                   | Verify loopback is still default           |
 | New extensions with webhook servers            | Check if they bind to `0.0.0.0`            |

@@ -5,6 +5,82 @@ Each entry documents the change, its security rationale, and affected files.
 
 ---
 
+## v0.3 — Phase 3: Egress-Filtering & Anomalie-Erkennung (2026-02-26)
+
+### New Module: Egress Filtering (`src/clawguard/egress/`)
+
+Application-layer egress filtering with category-based domain allowlists.
+
+#### `src/clawguard/egress/policy.ts`
+
+Domain matching engine with exact and wildcard (`*.example.com`) support. Normalizes hostnames (lowercase, trailing dot removal).
+
+#### `src/clawguard/egress/categories.ts`
+
+Pre-defined domain allowlist categories:
+
+- `llm_providers` — Anthropic, OpenAI, Google, Mistral, Groq, Together, DeepSeek, Cohere, xAI, OpenPipe
+- `package_registries` — npm, PyPI, RubyGems, crates.io, pkg.go.dev
+- `search_engines` — Google, Bing, DuckDuckGo, Brave, Tavily
+- `tools` — Firecrawl, Jina
+
+#### `src/clawguard/egress/egress-guard.ts`
+
+Core egress guard with `check(url)` and `assertAllowed(url)`. Resolves matched category names. Throws `EgressBlockedError` for blocked domains.
+
+#### `src/clawguard/egress/egress-logger.ts`
+
+PII-aware egress request logger. Redacts all PII from URL paths and query strings before logging. Includes response metadata (status, bytes, duration).
+
+### New Module: Anomaly Detection (`src/clawguard/anomaly/`)
+
+Hybrid anomaly detection with deterministic rules and statistical profiling.
+
+#### `src/clawguard/anomaly/rules.ts`
+
+8 anomaly rule definitions: `rapid_critical_tools`, `exec_burst`, `fetch_exec_fetch`, `untrusted_to_critical`, `egress_blocked_burst`, `risk_escalation`, `token_volume_spike`, `approval_timeout_streak`.
+
+#### `src/clawguard/anomaly/rule-engine.ts`
+
+Rule engine evaluating all 8 rules against a sliding event buffer. Supports per-rule enable/disable and threshold configuration.
+
+#### `src/clawguard/anomaly/session-profile.ts`
+
+Statistical session profiling with sliding window. Detects token volume spikes and critical tool frequency anomalies using z-score deviation thresholds.
+
+#### `src/clawguard/anomaly/session-restrictor.ts`
+
+Three-tier reaction system:
+
+- **WARN** — log only, no state change
+- **THROTTLE** — rate-limit HIGH/CRITICAL tools, auto-lifts after cooldown (default: 5 min)
+- **LOCKDOWN** — only LOW-risk tools allowed, auto-lifts after timeout (default: 30 min), supports HITL manual unlock
+
+#### `src/clawguard/anomaly/anomaly-monitor.ts`
+
+Orchestration layer combining rule engine, session profile, and session restrictor. Single `processEvent()` entry point.
+
+### Upstream File Modifications
+
+#### `src/infra/net/fetch-guard.ts`
+
+Added CLAWGUARD egress guard hook in `fetchWithSsrFGuard()`. Every outbound HTTP request (including redirects) passes through the egress policy check before DNS resolution.
+
+#### `src/agents/pi-tools.before-tool-call.ts`
+
+Added CLAWGUARD anomaly session restrictor check after the existing blocklist check. Blocks tools when session is in THROTTLE or LOCKDOWN state.
+
+### Config Extensions
+
+- `egress` section: `enabled`, `defaultPolicy`, `activeCategories`, `customDomains`, `logRequests`, `logBlockedOnly`
+- `anomaly` section: `enabled`, `rules` (8 configurable rules), `profiling` (window size, deviation threshold), `reactions` (admin notification, cooldowns, timeouts, HITL unlock)
+
+### Audit Logger Extensions
+
+- 6 new action types: `egress_allowed`, `egress_blocked`, `anomaly_detected`, `session_throttled`, `session_lockdown`, `session_unlocked`
+
+---
+
 ## v0 — Hardened Fork Baseline (2026-02-24)
 
 ### New Modules (`src/clawguard/`)
