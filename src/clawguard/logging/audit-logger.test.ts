@@ -162,4 +162,60 @@ describe("ClawGuard Audit Logger", () => {
     expect(entry.actionType).toBe("approval_request");
     expect(entry.toolName).toBe("exec");
   });
+
+  it("logs egress_allowed events", () => {
+    const logger = createAuditLogger(logPath);
+    logger.log({
+      actionType: "egress_allowed",
+      riskLevel: "LOW",
+      trustContext: "TRUSTED",
+      detail: "api.anthropic.com -> llm_providers",
+    });
+    logger.close();
+
+    const entry = JSON.parse(fs.readFileSync(logPath, "utf-8").trim()) as AuditLogEntry;
+    expect(entry.actionType).toBe("egress_allowed");
+  });
+
+  it("logs egress_blocked events", () => {
+    const logger = createAuditLogger(logPath);
+    logger.log({
+      actionType: "egress_blocked",
+      riskLevel: "HIGH",
+      trustContext: "TRUSTED",
+      detail: "evil.com blocked: not in allowlist",
+    });
+    logger.close();
+
+    const entry = JSON.parse(fs.readFileSync(logPath, "utf-8").trim()) as AuditLogEntry;
+    expect(entry.actionType).toBe("egress_blocked");
+  });
+
+  it("logs anomaly_detected events", () => {
+    const logger = createAuditLogger(logPath);
+    logger.log({
+      actionType: "anomaly_detected",
+      riskLevel: "CRITICAL",
+      trustContext: "TRUSTED",
+      detail: "rapid_critical_tools: 5 CRITICAL calls in 300s",
+    });
+    logger.close();
+
+    const entry = JSON.parse(fs.readFileSync(logPath, "utf-8").trim()) as AuditLogEntry;
+    expect(entry.actionType).toBe("anomaly_detected");
+  });
+
+  it("logs session_lockdown events", () => {
+    const logger = createAuditLogger(logPath);
+    logger.log({
+      actionType: "session_lockdown",
+      riskLevel: "CRITICAL",
+      trustContext: "TRUSTED",
+      detail: "Session locked by rapid_critical_tools rule",
+    });
+    logger.close();
+
+    const entry = JSON.parse(fs.readFileSync(logPath, "utf-8").trim()) as AuditLogEntry;
+    expect(entry.actionType).toBe("session_lockdown");
+  });
 });

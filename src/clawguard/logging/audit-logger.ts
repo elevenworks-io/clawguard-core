@@ -15,7 +15,13 @@ export type ActionType =
   | "taint_propagation"
   | "pii_detection"
   | "approval_request"
-  | "approval_result";
+  | "approval_result"
+  | "egress_allowed"
+  | "egress_blocked"
+  | "anomaly_detected"
+  | "session_throttled"
+  | "session_lockdown"
+  | "session_unlocked";
 
 export type AuditLogInput = {
   actionType: ActionType;
