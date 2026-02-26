@@ -1,4 +1,6 @@
 import type { Dispatcher } from "undici";
+// CLAWGUARD: import egress guard
+import { createEgressGuard } from "../../clawguard/egress/egress-guard.js";
 import { logWarn } from "../../logger.js";
 import { bindAbortRelay } from "../../utils/fetch-timeout.js";
 import {
@@ -131,6 +133,10 @@ export async function fetchWithSsrFGuard(params: GuardedFetchOptions): Promise<G
       await release();
       throw new Error("Invalid URL: must be http or https");
     }
+
+    // CLAWGUARD: check egress policy before any DNS resolution or network request
+    const egressGuard = createEgressGuard();
+    egressGuard.assertAllowed(currentUrl);
 
     let dispatcher: Dispatcher | null = null;
     try {

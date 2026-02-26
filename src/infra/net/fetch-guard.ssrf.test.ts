@@ -1,4 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
+
+// CLAWGUARD: mock egress guard so SSRF-focused tests are not blocked by egress policy
+vi.mock("../../clawguard/egress/egress-guard.js", () => ({
+  createEgressGuard: () => ({
+    check: () => ({ allowed: true }),
+    assertAllowed: () => {},
+  }),
+}));
+
 import { fetchWithSsrFGuard } from "./fetch-guard.js";
 
 function redirectResponse(location: string): Response {
