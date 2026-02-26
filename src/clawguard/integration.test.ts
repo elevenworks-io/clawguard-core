@@ -2,8 +2,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createAnomalyMonitor } from "./anomaly/anomaly-monitor.js";
 import { createApprovalHook } from "./approval/approval-hook.js";
 import { extractApprovalToken } from "./approval/challenge-formatter.js";
+import { createEgressGuard } from "./egress/egress-guard.js";
 import { createAuditLogger, type AuditLogEntry } from "./logging/audit-logger.js";
 import { createPiiMiddleware } from "./privacy/pii-middleware.js";
 import { isBlockedCommand } from "./security/blocklist.js";
@@ -302,6 +304,135 @@ describe("ClawGuard Integration", () => {
       }
 
       hook.shutdown();
+    });
+  });
+
+  describe("Flow 7: Egress guard blocks unauthorized domain and logs it", () => {
+    it("blocks request to unknown domain and writes audit entry", () => {
+      const guard = createEgressGuard({
+        enabled: true,
+        defaultPolicy: "deny",
+        activeCategories: ["llm_providers"],
+        customDomains: [],
+      });
+
+      // Allowed domain
+      const allowed = guard.check("https://api.anthropic.com/v1/messages");
+      expect(allowed.allowed).toBe(true);
+      expect(allowed.category).toBe("llm_providers");
+
+      // Blocked domain
+      const blocked = guard.check("https://evil-exfil.com/steal");
+      expect(blocked.allowed).toBe(false);
+
+      // Log both
+      const logger = createAuditLogger(logPath);
+      logger.log({
+        actionType: "egress_allowed",
+        riskLevel: "LOW",
+        trustContext: "TRUSTED",
+        detail: `api.anthropic.com -> ${allowed.category}`,
+      });
+      logger.log({
+        actionType: "egress_blocked",
+        riskLevel: "HIGH",
+        trustContext: "TRUSTED",
+        detail: `evil-exfil.com blocked: ${blocked.reason}`,
+      });
+      logger.close();
+
+      const entries = readAuditLog();
+      expect(entries).toHaveLength(2);
+      expect(entries[0].actionType).toBe("egress_allowed");
+      expect(entries[1].actionType).toBe("egress_blocked");
+    });
+  });
+
+  describe("Flow 8: Anomaly detection triggers lockdown and blocks tools", () => {
+    it("locks session after rapid CRITICAL tool calls, then unlocks via manual unlock", () => {
+      const monitor = createAnomalyMonitor();
+      const now = Date.now();
+
+      // Feed 5 CRITICAL events rapidly
+      for (let i = 0; i < 5; i++) {
+        monitor.processEvent({
+          actionType: "tool_call",
+          riskLevel: "CRITICAL",
+          toolName: "exec",
+          trustContext: "TRUSTED",
+          timestamp: now + i * 1000,
+        });
+      }
+
+      // Session should be locked
+      expect(monitor.getSessionState()).toBe("locked");
+      expect(monitor.isToolAllowed("exec")).toBe(false);
+      expect(monitor.isToolAllowed("read")).toBe(true);
+
+      // Log lockdown
+      const logger = createAuditLogger(logPath);
+      logger.log({
+        actionType: "session_lockdown",
+        riskLevel: "CRITICAL",
+        trustContext: "TRUSTED",
+        detail: "Session locked by rapid_critical_tools",
+      });
+
+      // Unlock
+      monitor.unlock();
+      expect(monitor.getSessionState()).toBe("normal");
+      expect(monitor.isToolAllowed("exec")).toBe(true);
+
+      logger.log({
+        actionType: "session_unlocked",
+        riskLevel: "LOW",
+        trustContext: "TRUSTED",
+        detail: "Session manually unlocked",
+      });
+      logger.close();
+
+      const entries = readAuditLog();
+      expect(entries).toHaveLength(2);
+      expect(entries[0].actionType).toBe("session_lockdown");
+      expect(entries[1].actionType).toBe("session_unlocked");
+
+      monitor.shutdown();
+    });
+  });
+
+  describe("Flow 9: Fetch-Execute-Exfil pattern detection", () => {
+    it("detects web_fetch -> exec -> web_fetch and triggers lockdown", () => {
+      const monitor = createAnomalyMonitor();
+      const now = Date.now();
+
+      monitor.processEvent({
+        actionType: "tool_call",
+        riskLevel: "MEDIUM",
+        toolName: "web_fetch",
+        trustContext: "TRUSTED",
+        timestamp: now,
+      });
+
+      monitor.processEvent({
+        actionType: "tool_call",
+        riskLevel: "CRITICAL",
+        toolName: "exec",
+        trustContext: "TRUSTED",
+        timestamp: now + 1000,
+      });
+
+      const result = monitor.processEvent({
+        actionType: "tool_call",
+        riskLevel: "MEDIUM",
+        toolName: "web_fetch",
+        trustContext: "TRUSTED",
+        timestamp: now + 2000,
+      });
+
+      expect(result.anomalies.some((a) => a.ruleName === "fetch_exec_fetch")).toBe(true);
+      expect(monitor.getSessionState()).toBe("locked");
+
+      monitor.shutdown();
     });
   });
 });
