@@ -1,5 +1,22 @@
 import { afterAll, afterEach, beforeEach, vi } from "vitest";
 
+// CLAWGUARD: globally mock egress guard so upstream tests are not blocked by egress policy.
+// ClawGuard's own tests (src/clawguard/**) use real or per-test mocks via vi.unmock.
+vi.mock("../src/clawguard/egress/egress-guard.js", () => ({
+  createEgressGuard: () => ({
+    check: () => ({ allowed: true }),
+    assertAllowed: () => {},
+  }),
+}));
+
+// CLAWGUARD: globally mock auth hardening so upstream gateway tests are not blocked by
+// ClawGuard's stricter auth requirements (min 32-char tokens, no mode=none).
+// ClawGuard's own auth-hardening tests use vi.unmock to test the real implementation.
+vi.mock("../src/clawguard/security/auth-hardening.js", () => ({
+  validateTokenStrength: () => {},
+  assertClawGuardAuth: () => {},
+}));
+
 // Ensure Vitest environment is properly set
 process.env.VITEST = "true";
 // Config validation walks plugin manifests; keep an aggressive cache in tests to avoid

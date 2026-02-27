@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// CLAWGUARD: undo global egress guard mock — this file tests the real implementation
+vi.unmock("./egress-guard.js");
+
 import { createEgressGuard, EgressBlockedError } from "./egress-guard.js";
 
 describe("Egress Guard", () => {

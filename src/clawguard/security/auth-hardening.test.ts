@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// CLAWGUARD: undo global auth-hardening mock — this file tests the real implementation
+vi.unmock("./auth-hardening.js");
+
 import { assertClawGuardAuth, validateTokenStrength } from "./auth-hardening.js";
 
 describe("ClawGuard Auth Hardening", () => {

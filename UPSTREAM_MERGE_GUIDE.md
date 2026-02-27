@@ -18,13 +18,18 @@ How to safely merge upstream OpenClaw changes into the ClawGuard fork.
 
 These files contain `// CLAWGUARD:` modifications. Always resolve conflicts manually.
 
-| File                                       | ClawGuard Change                                              |
-| ------------------------------------------ | ------------------------------------------------------------- |
-| `src/gateway/auth.ts`                      | Auth hardening hook at end of `assertGatewayAuthConfigured()` |
-| `src/agents/pi-tools.before-tool-call.ts`  | Blocklist check in `runBeforeToolCallHook()`                  |
-| `src/infra/net/fetch-guard.ts`             | Egress guard hook in `fetchWithSsrFGuard()`                   |
-| `extensions/msteams/src/monitor.ts`        | Loopback bind `"127.0.0.1"` in `listen()`                     |
-| `extensions/nextcloud-talk/src/monitor.ts` | `DEFAULT_WEBHOOK_HOST = "127.0.0.1"`                          |
+| File                                           | ClawGuard Change                                              |
+| ---------------------------------------------- | ------------------------------------------------------------- |
+| `src/gateway/auth.ts`                          | Auth hardening hook at end of `assertGatewayAuthConfigured()` |
+| `src/agents/pi-tools.before-tool-call.ts`      | Blocklist check in `runBeforeToolCallHook()`                  |
+| `src/infra/net/fetch-guard.ts`                 | Egress guard hook in `fetchWithSsrFGuard()`                   |
+| `src/web/media.test.ts`                        | Egress guard `vi.mock` at top of file                         |
+| `src/web/auto-reply.*.test.ts`                 | Egress guard `vi.mock` at top of file                         |
+| `src/telegram/bot.create-telegram-bot.test.ts` | Egress guard `vi.mock` at top of file                         |
+| `extensions/tlon/src/urbit/auth.ssrf.test.ts`  | Egress guard `vi.mock` at top of file                         |
+| `extensions/tlon/src/urbit/sse-client.test.ts` | Egress guard `vi.mock` at top of file                         |
+| `extensions/msteams/src/monitor.ts`            | Loopback bind `"127.0.0.1"` in `listen()`                     |
+| `extensions/nextcloud-talk/src/monitor.ts`     | `DEFAULT_WEBHOOK_HOST = "127.0.0.1"`                          |
 
 ### OURS — ClawGuard Namespace (No Upstream Conflicts)
 

@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// CLAWGUARD: undo global egress guard mock — integration tests need the real implementation
+vi.unmock("./egress/egress-guard.js");
 import { createAnomalyMonitor } from "./anomaly/anomaly-monitor.js";
 import { createApprovalHook } from "./approval/approval-hook.js";
 import { extractApprovalToken } from "./approval/challenge-formatter.js";
