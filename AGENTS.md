@@ -252,3 +252,9 @@
   - `node --import tsx scripts/release-check.ts`
   - `pnpm release:check`
   - `pnpm test:install:smoke` or `OPENCLAW_INSTALL_SMOKE_SKIP_NONROOT=1 pnpm test:install:smoke` for non-root smoke path.
+
+## ClawGuard Fork
+
+This is a hardened fork of OpenClaw maintained by elevenworks. For ClawGuard-specific instructions, security hardening guidelines, and the audit prompt, see `elevenworks/CLAWGUARD_HARDENING.md`.
+
+When working on ClawGuard security features, always read `elevenworks/CLAWGUARD_HARDENING.md` first.
