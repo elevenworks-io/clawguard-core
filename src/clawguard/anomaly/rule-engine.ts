@@ -13,14 +13,18 @@ export type RuleEngineEvent = {
 
 type RuleEngineOpts = {
   rules?: Partial<Record<string, Partial<AnomalyRuleConfig>>>;
+  maxBufferSize?: number;
 };
+
+const DEFAULT_MAX_BUFFER_SIZE = 1000;
 
 export function createRuleEngine(opts?: RuleEngineOpts) {
   const cfg = loadClawGuardConfig();
   const rulesCfg = cfg.anomaly.rules;
   const overrides = opts?.rules ?? {};
   const eventBuffer: RuleEngineEvent[] = [];
-  const recentTools: string[] = [];
+  const recentTools: Array<{ tool: string; timestamp: number }> = [];
+  const maxBufferSize = opts?.maxBufferSize ?? DEFAULT_MAX_BUFFER_SIZE;
   let approvalTimeoutStreak = 0;
 
   function resolveRule(name: AnomalyRuleName): AnomalyRuleConfig {
@@ -29,11 +33,28 @@ export function createRuleEngine(opts?: RuleEngineOpts) {
     return over ? { ...base, ...over } : base;
   }
 
-  /** Remove events older than maxAgeMs from the front of the buffer. */
+  /** Remove events older than maxAgeMs and enforce buffer cap. */
   function evictOld(maxAgeMs: number, now: number) {
     const cutoff = now - maxAgeMs;
-    while (eventBuffer.length > 0 && eventBuffer[0].timestamp < cutoff) {
-      eventBuffer.shift();
+    // Find first index within the time window, then splice everything before it in one operation
+    let firstValid = 0;
+    while (firstValid < eventBuffer.length && eventBuffer[firstValid].timestamp < cutoff) {
+      firstValid++;
+    }
+    if (firstValid > 0) {
+      eventBuffer.splice(0, firstValid);
+    }
+    // Enforce buffer cap
+    if (eventBuffer.length > maxBufferSize) {
+      eventBuffer.splice(0, eventBuffer.length - maxBufferSize);
+    }
+    // Evict stale recentTools entries outside the 10-minute window
+    let firstValidTool = 0;
+    while (firstValidTool < recentTools.length && recentTools[firstValidTool].timestamp < cutoff) {
+      firstValidTool++;
+    }
+    if (firstValidTool > 0) {
+      recentTools.splice(0, firstValidTool);
     }
   }
 
@@ -44,9 +65,9 @@ export function createRuleEngine(opts?: RuleEngineOpts) {
       evictOld(10 * 60 * 1000, now);
       eventBuffer.push(event);
       if (event.toolName) {
-        recentTools.push(event.toolName);
+        recentTools.push({ tool: event.toolName, timestamp: now });
         if (recentTools.length > 10) {
-          recentTools.shift();
+          recentTools.splice(0, 1);
         }
       }
 
@@ -91,7 +112,7 @@ export function createRuleEngine(opts?: RuleEngineOpts) {
       // Rule: fetch_exec_fetch (sequence pattern detection)
       const fef = resolveRule("fetch_exec_fetch");
       if (fef.enabled && recentTools.length >= 3) {
-        const last3 = recentTools.slice(-3);
+        const last3 = recentTools.slice(-3).map((r) => r.tool);
         if (
           (last3[0] === "web_fetch" || last3[0] === "web_search") &&
           (last3[1] === "exec" || last3[1] === "bash") &&
@@ -135,7 +156,7 @@ export function createRuleEngine(opts?: RuleEngineOpts) {
         }
       }
 
-      // Rule: risk_escalation (consecutive increasing risk levels)
+      // Rule: risk_escalation (consecutive increasing risk levels reaching CRITICAL)
       const re = resolveRule("risk_escalation");
       if (re.enabled && event.actionType === "tool_call") {
         const riskOrder = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
@@ -145,12 +166,13 @@ export function createRuleEngine(opts?: RuleEngineOpts) {
           .map((e) => riskOrder.indexOf(e.riskLevel));
         if (
           recentRisks.length >= (re.threshold ?? 3) &&
-          recentRisks.every((v, i) => i === 0 || v > recentRisks[i - 1])
+          recentRisks.every((v, i) => i === 0 || v > recentRisks[i - 1]) &&
+          recentRisks[recentRisks.length - 1] >= riskOrder.indexOf("CRITICAL")
         ) {
           anomalies.push({
             ruleName: "risk_escalation",
             reaction: re.reaction,
-            detail: `${recentRisks.length} consecutive risk escalations detected`,
+            detail: `${recentRisks.length} consecutive risk escalations detected (reached CRITICAL)`,
             timestamp: now,
           });
         }

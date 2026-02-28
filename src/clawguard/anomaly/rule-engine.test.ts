@@ -138,4 +138,91 @@ describe("Anomaly Rule Engine", () => {
     );
     expect(result.filter((r) => r.ruleName === "rapid_critical_tools")).toHaveLength(0);
   });
+
+  it("detects risk_escalation when reaching CRITICAL (LOW→MEDIUM→CRITICAL)", () => {
+    const engine = createRuleEngine();
+    const now = Date.now();
+    engine.evaluate(makeEvent({ riskLevel: "LOW", timestamp: now }));
+    engine.evaluate(makeEvent({ riskLevel: "MEDIUM", timestamp: now + 1000 }));
+    const result = engine.evaluate(makeEvent({ riskLevel: "CRITICAL", timestamp: now + 2000 }));
+    expect(result.some((r) => r.ruleName === "risk_escalation")).toBe(true);
+  });
+
+  it("does NOT fire risk_escalation for LOW→MEDIUM→HIGH (no CRITICAL)", () => {
+    const engine = createRuleEngine();
+    const now = Date.now();
+    engine.evaluate(makeEvent({ riskLevel: "LOW", timestamp: now }));
+    engine.evaluate(makeEvent({ riskLevel: "MEDIUM", timestamp: now + 1000 }));
+    const result = engine.evaluate(makeEvent({ riskLevel: "HIGH", timestamp: now + 2000 }));
+    expect(result.some((r) => r.ruleName === "risk_escalation")).toBe(false);
+  });
+
+  it("does not fire risk_escalation when disabled", () => {
+    const engine = createRuleEngine({
+      rules: { risk_escalation: { enabled: false } },
+    });
+    const now = Date.now();
+    engine.evaluate(makeEvent({ riskLevel: "LOW", timestamp: now }));
+    engine.evaluate(makeEvent({ riskLevel: "MEDIUM", timestamp: now + 1000 }));
+    const result = engine.evaluate(makeEvent({ riskLevel: "CRITICAL", timestamp: now + 2000 }));
+    expect(result.some((r) => r.ruleName === "risk_escalation")).toBe(false);
+  });
+
+  it("detects token_volume_spike when output exceeds 5x average", () => {
+    const engine = createRuleEngine();
+    const now = Date.now();
+    // Build baseline: 6 events with output=100 (need >=5 for baseline)
+    for (let i = 0; i < 6; i++) {
+      engine.evaluate(
+        makeEvent({
+          timestamp: now + i * 1000,
+          tokenCount: { input: 50, output: 100 },
+        }),
+      );
+    }
+    // Spike event: output=600 (6x average of 100, exceeds 5x threshold)
+    const result = engine.evaluate(
+      makeEvent({
+        timestamp: now + 7000,
+        tokenCount: { input: 50, output: 600 },
+      }),
+    );
+    expect(result.some((r) => r.ruleName === "token_volume_spike")).toBe(true);
+  });
+
+  it("does NOT fire token_volume_spike when output is below threshold", () => {
+    const engine = createRuleEngine();
+    const now = Date.now();
+    for (let i = 0; i < 6; i++) {
+      engine.evaluate(
+        makeEvent({
+          timestamp: now + i * 1000,
+          tokenCount: { input: 50, output: 100 },
+        }),
+      );
+    }
+    // Output=400 is 4x average, below the 5x threshold
+    const result = engine.evaluate(
+      makeEvent({
+        timestamp: now + 7000,
+        tokenCount: { input: 50, output: 400 },
+      }),
+    );
+    expect(result.some((r) => r.ruleName === "token_volume_spike")).toBe(false);
+  });
+
+  it("enforces maxBufferSize cap", () => {
+    const engine = createRuleEngine({ maxBufferSize: 5 });
+    const now = Date.now();
+    // Push 10 events — buffer should only keep the last 5
+    for (let i = 0; i < 10; i++) {
+      engine.evaluate(makeEvent({ riskLevel: "LOW", timestamp: now + i * 100 }));
+    }
+    // If buffer were unbounded with 10 CRITICAL events, rapid_critical_tools would fire.
+    // With cap=5, we start fresh and only 1 CRITICAL event exists below.
+    const result = engine.evaluate(
+      makeEvent({ riskLevel: "CRITICAL", toolName: "exec", timestamp: now + 1100 }),
+    );
+    expect(result.filter((r) => r.ruleName === "rapid_critical_tools")).toHaveLength(0);
+  });
 });

@@ -1,5 +1,5 @@
-// CLAWGUARD: import anomaly session restrictor
-import { createAnomalyMonitor } from "../clawguard/anomaly/anomaly-monitor.js";
+// CLAWGUARD: import anomaly session restrictor (singleton)
+import { getGlobalAnomalyMonitor } from "../clawguard/anomaly/monitor-global.js";
 // CLAWGUARD: import exec command blocklist guard
 import { checkExecCommand } from "../clawguard/security/exec-guard.js";
 import type { ToolLoopDetectionConfig } from "../config/types.tools.js";
@@ -149,7 +149,7 @@ export async function runBeforeToolCallHook(args: {
   }
 
   // CLAWGUARD: session restrictor check (anomaly detection Phase 3)
-  const monitor = createAnomalyMonitor();
+  const monitor = getGlobalAnomalyMonitor();
   if (!monitor.isToolAllowed(toolName)) {
     const reason = monitor.getBlockReason(toolName);
     return { blocked: true, reason: reason ?? "Blocked by ClawGuard session restrictor" };

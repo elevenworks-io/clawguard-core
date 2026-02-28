@@ -43,9 +43,28 @@ export function checkDomainAgainstPolicy(
     return { allowed: true };
   }
 
+  // Split into exact domains (O(1) lookup) and wildcard suffixes (linear scan)
+  const exactDomains = new Set<string>();
+  const wildcardSuffixes: string[] = [];
   for (const pattern of policy.allowedDomains) {
-    if (matchesDomain(normalized, pattern)) {
-      return { allowed: true, matchedDomain: pattern };
+    const p = normalizeDomain(pattern);
+    if (p.startsWith("*.")) {
+      wildcardSuffixes.push(p);
+    } else {
+      exactDomains.add(p);
+    }
+  }
+
+  // O(1) exact match
+  if (exactDomains.has(normalized)) {
+    return { allowed: true, matchedDomain: normalized };
+  }
+
+  // Linear scan only for wildcard patterns (typically few)
+  for (const wc of wildcardSuffixes) {
+    const suffix = wc.slice(2);
+    if (normalized !== suffix && normalized.endsWith(`.${suffix}`)) {
+      return { allowed: true, matchedDomain: wc };
     }
   }
 

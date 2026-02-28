@@ -9,6 +9,33 @@ vi.mock("../src/clawguard/egress/egress-guard.js", () => ({
   }),
 }));
 
+// CLAWGUARD: globally mock egress guard global singleton (used by fetch-guard.ts)
+vi.mock("../src/clawguard/egress/egress-guard-global.js", () => ({
+  getGlobalEgressGuard: () => ({
+    check: () => ({ allowed: true }),
+    assertAllowed: () => {},
+  }),
+  resetGlobalEgressGuard: () => {},
+}));
+
+// CLAWGUARD: globally mock anomaly monitor global singleton (used by pi-tools.before-tool-call.ts)
+vi.mock("../src/clawguard/anomaly/monitor-global.js", () => ({
+  getGlobalAnomalyMonitor: () => ({
+    processEvent: () => ({
+      anomalies: [],
+      profileAlerts: [],
+      restricted: false,
+      sessionState: "normal",
+    }),
+    getSessionState: () => "normal",
+    isToolAllowed: () => true,
+    getBlockReason: () => undefined,
+    unlock: () => {},
+    shutdown: () => {},
+  }),
+  resetGlobalAnomalyMonitor: () => {},
+}));
+
 // CLAWGUARD: globally mock auth hardening so upstream gateway tests are not blocked by
 // ClawGuard's stricter auth requirements (min 32-char tokens, no mode=none).
 // ClawGuard's own auth-hardening tests use vi.unmock to test the real implementation.
